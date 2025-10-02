@@ -9,30 +9,31 @@ import { LibraryCardComponent } from './component/library-card/library-card.comp
 import { MenuComponent } from './component/menu/menu.component';
 import { PagenotfoundComponent } from './component/pagenotfound/pagenotfound.component';
 import { ResultComponent } from './component/result/result.component';
-import { StudentComponent } from './component/student/student.component';
+import { StudentComponent } from './presentation/components/student/student.component';
 
 const routes: Routes = [
-  {path: '',   redirectTo: '/index', pathMatch: 'full' }, // router level 1: /''
-  {path: 'index',component: IndexComponent}, // router level 1: /index
-  {path: 'menu',component: MenuComponent, // router level 1: /menu
-      children:[
-      {path: '',   redirectTo: 'student', pathMatch: 'full'}, // router level 2 : menu/[path]
-      {path: 'student',component: StudentComponent},
-      {path: 'classroom',component: ClassroomComponent},
-      {path: 'faculty',component: FacultyComponent},
-      {path: 'course',component: CourseComponent},
-      {path: 'result',component: ResultComponent},
-      {path: 'library-card',component: LibraryCardComponent},
-      ]
+  { path: '', redirectTo: '/index', pathMatch: 'full' }, // router level 1: /''
+  { path: 'index', component: IndexComponent }, // router level 1: /index
+  {
+    path: 'menu', component: MenuComponent, // router level 1: /menu
+    children: [
+      { path: '', redirectTo: 'student', pathMatch: 'full' }, // router level 2 : menu/[path]
+      { path: 'student', component: StudentComponent },
+      { path: 'classroom', component: ClassroomComponent },
+      { path: 'faculty', component: FacultyComponent },
+      { path: 'course', component: CourseComponent },
+      { path: 'result', component: ResultComponent },
+      { path: 'library-card', component: LibraryCardComponent },
+    ]
   },
-  {path: '**',component: PagenotfoundComponent} // router leve 1: Page Not Found
+  { path: '**', component: PagenotfoundComponent } // router leve 1: Page Not Found
 
 ];
 
 @NgModule({
-  imports: [RouterModule.forRoot(routes, {useHash: true})],
+  imports: [RouterModule.forRoot(routes, { useHash: true })],
   exports: [RouterModule]
 })
 export class AppRoutingModule { }
-export const routingComponent = [IndexComponent,StudentComponent,ClassroomComponent,FacultyComponent,
-                                CourseComponent,ResultComponent,LibraryCardComponent,MenuComponent, PagenotfoundComponent]
+export const routingComponent = [IndexComponent, StudentComponent, ClassroomComponent, FacultyComponent,
+  CourseComponent, ResultComponent, LibraryCardComponent, MenuComponent, PagenotfoundComponent]
