@@ -1,5 +1,7 @@
 package com.example.demo.faculty;
 
+import com.example.demo.application.usecase.*;
+import com.example.demo.domain.model.Faculty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -9,47 +11,53 @@ import java.util.List;
 @RequestMapping(path = "faculty")
 public class FacultyController {
 
-    private final FacultyService facultyService;
+    private final GetAllFacultiesUseCase getAllFacultiesUseCase;
+    private final GetFacultyByIdUseCase getFacultyByIdUseCase;
+    private final CreateFacultyUseCase createFacultyUseCase;
+    private final UpdateFacultyUseCase updateFacultyUseCase;
+    private final DeleteFacultyUseCase deleteFacultyUseCase;
 
     @Autowired
-    public FacultyController(FacultyService facultyService) {
-        this.facultyService = facultyService;
+    public FacultyController(
+            GetAllFacultiesUseCase getAllFacultiesUseCase,
+            GetFacultyByIdUseCase getFacultyByIdUseCase,
+            CreateFacultyUseCase createFacultyUseCase,
+            UpdateFacultyUseCase updateFacultyUseCase,
+            DeleteFacultyUseCase deleteFacultyUseCase) {
+        this.getAllFacultiesUseCase = getAllFacultiesUseCase;
+        this.getFacultyByIdUseCase = getFacultyByIdUseCase;
+        this.createFacultyUseCase = createFacultyUseCase;
+        this.updateFacultyUseCase = updateFacultyUseCase;
+        this.deleteFacultyUseCase = deleteFacultyUseCase;
     }
 
     @GetMapping
     public List<Faculty> getFacultyList()
     {
-        return facultyService.getFaculty();
+        return getAllFacultiesUseCase.execute();
     }
 
     @GetMapping(path = "/get/{facultyId}")
     public Faculty getOneFaculty(@PathVariable("facultyId") Integer facultyId)
     {
-        return facultyService.getOneFaculty(facultyId);
+        return getFacultyByIdUseCase.execute(facultyId);
     }
 
     @PostMapping(path = "/add")
     public void addFaculty(@RequestBody Faculty faculty)
     {
-        facultyService.addFaculty(faculty);
+        createFacultyUseCase.execute(faculty.getName());
     }
 
     @DeleteMapping(path = "/delete/{facultyId}")
     public void deleteFaculty(@PathVariable("facultyId") Integer facultyId)
     {
-        facultyService.deleteFaculty(facultyId);
+        deleteFacultyUseCase.execute(facultyId);
     }
 
-    @PutMapping(path = "/update") //(http://localhost:8080/api/spring-boot/faculty/update/"id"?name="")
+    @PutMapping(path = "/update")
     public void updateFaculty(@RequestBody Faculty faculty)
     {
-        facultyService.updateFaculty(faculty);
+        updateFacultyUseCase.execute(faculty.getId(), faculty.getName());
     }
-
-//    @PutMapping(path = "/update/{facultyId}") //(http://localhost:8080/api/spring-boot/faculty/update/"id"?name="")
-//    public void updateFaculty(@PathVariable("facultyId") Integer facultyId,
-//                              @RequestParam(required = false) String name)
-//    {
-//        facultyService.updateFaculty(facultyId,name);
-//    }
 }
