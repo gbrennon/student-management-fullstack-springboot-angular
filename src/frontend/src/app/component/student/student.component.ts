@@ -1,133 +1,111 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { NgForm } from '@angular/forms';
+import { Store } from '@ngrx/store';
+import { Observable, Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
+
 import { Gender } from 'src/app/enum/gender.enum';
 import { Classroom } from 'src/app/interface/classroom';
 import { Student } from 'src/app/interface/student';
-import { ClassroomService } from 'src/app/service/classroom.service';
-import { StudentService } from 'src/app/service/student.service';
+import { AppState } from 'src/app/store/app.state';
+
+// Student store imports
+import * as StudentActions from 'src/app/store/student/student.actions';
+import * as StudentSelectors from 'src/app/store/student/student.selectors';
+
+// Classroom store imports
+import * as ClassroomActions from 'src/app/store/classroom/classroom.actions';
+import * as ClassroomSelectors from 'src/app/store/classroom/classroom.selectors';
 
 @Component({
   selector: 'app-student',
   templateUrl: './student.component.html',
   styleUrls: ['./student.component.css']
 })
-export class StudentComponent implements OnInit {
+export class StudentComponent implements OnInit, OnDestroy {
+  private destroy$ = new Subject<void>();
 
-  public listClassroom: Classroom[];
-  public listStudent: Student[];
-  public student: Student;
+  // Observables for reactive data
+  public listClassroom$: Observable<Classroom[]>;
+  public listStudent$: Observable<Student[]>;
+  public selectedStudent$: Observable<Student | null>;
+  public loading$: Observable<boolean>;
+  public error$: Observable<string | null>;
+
+  // Local properties
+  public student: Student | null = null;
 
   //convert enum like JS object
   keys = Object.keys;
-  genders = Gender;;
+  genders = Gender;
 
-
-  constructor(private studentService: StudentService, private calssroomService: ClassroomService) { }
+  constructor(private store: Store<AppState>) {
+    // Initialize observables
+    this.listClassroom$ = this.store.select(ClassroomSelectors.selectAllClassrooms);
+    this.listStudent$ = this.store.select(StudentSelectors.selectFilteredStudents);
+    this.selectedStudent$ = this.store.select(StudentSelectors.selectSelectedStudent);
+    this.loading$ = this.store.select(StudentSelectors.selectStudentLoading);
+    this.error$ = this.store.select(StudentSelectors.selectStudentError);
+  }
 
   ngOnInit(): void {
-    this.getAllStudent();
-    this.getAllClassroom();
-  }
+    // Dispatch actions to load data
+    this.store.dispatch(StudentActions.loadStudents());
+    this.store.dispatch(ClassroomActions.loadClassrooms());
 
-  public getStudent(student: Student)
-  {
-    this.student = student;
-  }
-  public getAllClassroom():void
-  {
-      this.calssroomService.getAllClassroom().subscribe(
-        (response: Classroom[]) => {
-          this.listClassroom = response;
-          console.log(this.listClassroom);
-        },
-        (error: HttpErrorResponse) => {
-          alert(error.error.message);
-        }
-      )
-  }
+    // Subscribe to selected student changes
+    this.selectedStudent$.pipe(takeUntil(this.destroy$)).subscribe(student => {
+      this.student = student;
+    });
 
-  public getAllStudent():void
-  {
-      this.studentService.getAllStudent().subscribe(
-        (response: Student[]) => {
-          this.listStudent = response;
-          console.log(this.listStudent);
-        },
-        (error: HttpErrorResponse) => {
-          alert(error.error.message);
-        }
-      );
-  }
-
-  public addStudent(addForm: NgForm):void
-  {
-    document.getElementById('add-student-close').click();
-    this.studentService.addStudent(addForm.value,addForm.value.classroomId ).subscribe(
-      (response: Student) => {
-        console.log(response);
-        alert('Added student successfully')
-        this.getAllStudent(); //reload list faculty
-        addForm.reset();
-      },
-      (error: HttpErrorResponse) => {
-          alert(error.error.message);
+    // Subscribe to errors and show alerts
+    this.error$.pipe(takeUntil(this.destroy$)).subscribe(error => {
+      if (error) {
+        alert(error);
       }
-    );
+    });
   }
 
-  public deleteStudent(studentId: number): void
-  {
-    document.getElementById('btn-no-delete').click(); //when delete susscess, click close button to close the form
-    this.studentService.deleteStudent(studentId).subscribe(
-      (response: void) => {
-        console.log(response);
-        this.getAllStudent(); //reload list faculty
-      },
-      (error: HttpErrorResponse) =>
-      {
-        alert(error.error.message);
-      }
-    )
-  }
-  public updateStudent(updateForm: NgForm):void
-  {
-      document.getElementById('btn-edit-close').click();
-      this.studentService.updateStudent(updateForm.value.id,updateForm.value.name,
-                                      updateForm.value.email,updateForm.value.gender,
-                                      updateForm.value.dob,updateForm.value.classroomId).subscribe(
-        (response: Student) => {
-          console.log(response);
-          alert('Update successfully');
-          this.getAllStudent();
-        },
-        (error: HttpErrorResponse) =>
-        {
-         alert(error.error.message);
-        }
-      )
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
-  public searchStudent(input: string):void
-  {
-    console.log(input);
-    const result: Student[] = [];
-    console.log(result);
-    for(const student of this.listStudent) //loop of js
-    {
-      if(student.name.toLowerCase().indexOf(input.toLowerCase()) !== -1  //if student.name include input
-      || student.email.toLowerCase().indexOf(input.toLowerCase()) !== -1  //if student.email include input
-      || student?.classroom?.name.toLowerCase().indexOf(input.toLowerCase()) !== -1)  //if student?.classroom?.name include input
-      {
-        result.push(student); //push student in result array
-      }
+  public getStudent(student: Student): void {
+    this.store.dispatch(StudentActions.selectStudent({ student }));
+  }
 
-    }
-    this.listStudent = result; //filter new list student when input match student.name or student.email
-    if(result.length === 0 || !input) //if result empty or input empty
-    {
-      this.getAllStudent(); //reload list student
+  public addStudent(addForm: NgForm): void {
+    document.getElementById('add-student-close')?.click();
+    this.store.dispatch(StudentActions.addStudent({
+      student: addForm.value,
+      classroomId: addForm.value.classroomId
+    }));
+    addForm.reset();
+  }
+
+  public deleteStudent(studentId: number): void {
+    document.getElementById('btn-no-delete')?.click();
+    this.store.dispatch(StudentActions.deleteStudent({ studentId }));
+  }
+
+  public updateStudent(updateForm: NgForm): void {
+    document.getElementById('btn-edit-close')?.click();
+    this.store.dispatch(StudentActions.updateStudent({
+      studentId: updateForm.value.id,
+      name: updateForm.value.name,
+      email: updateForm.value.email,
+      gender: updateForm.value.gender,
+      dob: updateForm.value.dob,
+      classroomId: updateForm.value.classroomId
+    }));
+  }
+
+  public searchStudent(input: string): void {
+    if (input && input.trim()) {
+      this.store.dispatch(StudentActions.searchStudents({ searchTerm: input.trim() }));
+    } else {
+      this.store.dispatch(StudentActions.clearSearch());
     }
   }
-
 }

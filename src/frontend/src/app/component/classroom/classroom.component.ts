@@ -1,126 +1,103 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { NgForm } from '@angular/forms';
+import { Store } from '@ngrx/store';
+import { Observable, Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
+
 import { Classroom } from 'src/app/interface/classroom';
 import { Faculty } from 'src/app/interface/faculty';
-import { ClassroomService } from 'src/app/service/classroom.service';
-import { FacultyService } from 'src/app/service/faculty.service';
+import { AppState } from 'src/app/store/app.state';
+
+// Classroom store imports
+import * as ClassroomActions from 'src/app/store/classroom/classroom.actions';
+import * as ClassroomSelectors from 'src/app/store/classroom/classroom.selectors';
+
+// Faculty store imports
+import * as FacultyActions from 'src/app/store/faculty/faculty.actions';
+import * as FacultySelectors from 'src/app/store/faculty/faculty.selectors';
 
 @Component({
   selector: 'app-classroom',
   templateUrl: './classroom.component.html',
   styleUrls: ['./classroom.component.css']
 })
-export class ClassroomComponent implements OnInit {
+export class ClassroomComponent implements OnInit, OnDestroy {
+  private destroy$ = new Subject<void>();
 
-  public listClassroom: Classroom[];
-  public listFaculty: Faculty[];
-  public classroom: Classroom;
+  // Observables for reactive data
+  public listClassroom$: Observable<Classroom[]>;
+  public listFaculty$: Observable<Faculty[]>;
+  public selectedClassroom$: Observable<Classroom | null>;
+  public loading$: Observable<boolean>;
+  public error$: Observable<string | null>;
 
+  // Local properties
+  public classroom: Classroom | null = null;
 
-  constructor(private classroomService: ClassroomService, private facultyService: FacultyService) { }
+  constructor(private store: Store<AppState>) {
+    // Initialize observables
+    this.listClassroom$ = this.store.select(ClassroomSelectors.selectFilteredClassrooms);
+    this.listFaculty$ = this.store.select(FacultySelectors.selectAllFaculties);
+    this.selectedClassroom$ = this.store.select(ClassroomSelectors.selectSelectedClassroom);
+    this.loading$ = this.store.select(ClassroomSelectors.selectClassroomLoading);
+    this.error$ = this.store.select(ClassroomSelectors.selectClassroomError);
+  }
 
   ngOnInit(): void {
-    this.getAllClassroom();
-    this.getAllFaculty();
-  }
+    // Dispatch actions to load data
+    this.store.dispatch(ClassroomActions.loadClassrooms());
+    this.store.dispatch(FacultyActions.loadFaculties());
 
-  public getClassroom(classroom: Classroom)
-  {
-    this.classroom = classroom;
-  }
-  public getAllFaculty():void
-  {
-    this.facultyService.getAllFaculty().subscribe(
-      (response: Faculty[]) => {
-        this.listFaculty = response;
-        console.log(this.listFaculty);
-      },
-      (error: HttpErrorResponse) => {
-        alert(error.error.message);
+    // Subscribe to selected classroom changes
+    this.selectedClassroom$.pipe(takeUntil(this.destroy$)).subscribe(classroom => {
+      this.classroom = classroom;
+    });
+
+    // Subscribe to errors and show alerts
+    this.error$.pipe(takeUntil(this.destroy$)).subscribe(error => {
+      if (error) {
+        alert(error);
       }
-    )
+    });
   }
 
-  public getAllClassroom():void
-  {
-    this.classroomService.getAllClassroom().subscribe(
-      (response: Classroom[]) => {
-        this.listClassroom = response;
-        console.log(this.listClassroom);
-      },
-      (error: HttpErrorResponse) => {
-        alert(error.error.message);
-      }
-    )
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
-  public addClassroom(addForm: NgForm): void
-  {
-    document.getElementById('add-classroom-close').click();
-    this.classroomService.addClassroom(addForm.value,addForm.value.facultyId).subscribe(
-      (response: Classroom) => {
-        console.log(response);
-        alert('Added classroom successfully')
-        this.getAllClassroom(); //reload list faculty
-        addForm.reset();
-      },
-      (error: HttpErrorResponse) =>
-      {
-        alert(error.error.message);
-      }
-    );
+  public getClassroom(classroom: Classroom): void {
+    this.store.dispatch(ClassroomActions.selectClassroom({ classroom }));
   }
 
-  public deleteClassroom(classroomId: number): void
-  {
-    document.getElementById('btn-no-delete').click(); //when delete susscess, click close button to close the form
-    this.classroomService.deleteClassroom(classroomId).subscribe(
-      (response: void) => {
-        console.log(response);
-        this.getAllClassroom(); //reload list faculty
-      },
-      (error: HttpErrorResponse) =>
-      {
-       alert(error.error.message);
-      }
-    )
-  }
-  public updateClassroom(updateForm: NgForm):void
-  {
-      document.getElementById('btn-edit-close').click();
-      this.classroomService.updateClassroom(updateForm.value.id,updateForm.value.name,updateForm.value.facultyId).subscribe(
-        (response: Classroom) => {
-          console.log(response);
-          alert('Update successfully');
-          this.getAllClassroom();
-        },
-        (error: HttpErrorResponse) =>
-        {
-          alert(error.error.message);
-        }
-      )
+  public addClassroom(addForm: NgForm): void {
+    document.getElementById('add-classroom-close')?.click();
+    this.store.dispatch(ClassroomActions.addClassroom({
+      classroom: addForm.value,
+      facultyId: addForm.value.facultyId
+    }));
+    addForm.reset();
   }
 
-  public searchClassroom(input: string):void
-  {
-    console.log(input);
-    const result: Classroom[] = [];
-    console.log(result);
-    for(const classroom of this.listClassroom) //loop of js
-    {
-      if(classroom.name.toLowerCase().indexOf(input.toLowerCase()) !== -1  //if classroom.name include input
-      || classroom?.faculty?.name.toLowerCase().indexOf(input.toLowerCase()) !== -1)  //classroom?.faculty?.name
-      {
-        result.push(classroom); //push student in result array
-      }
+  public deleteClassroom(classroomId: number): void {
+    document.getElementById('btn-no-delete')?.click();
+    this.store.dispatch(ClassroomActions.deleteClassroom({ classroomId }));
+  }
 
-    }
-    this.listClassroom = result; //filter new list student when input match  classroom.name or classroom?.faculty?.name
-    if(result.length === 0 || !input) //if result empty or input empty
-    {
-      this.getAllClassroom(); //reload list student
+  public updateClassroom(updateForm: NgForm): void {
+    document.getElementById('btn-edit-close')?.click();
+    this.store.dispatch(ClassroomActions.updateClassroom({
+      classroomId: updateForm.value.id,
+      name: updateForm.value.name,
+      facultyId: updateForm.value.facultyId
+    }));
+  }
+
+  public searchClassroom(input: string): void {
+    if (input && input.trim()) {
+      this.store.dispatch(ClassroomActions.searchClassrooms({ searchTerm: input.trim() }));
+    } else {
+      this.store.dispatch(ClassroomActions.clearSearch());
     }
   }
-
 }

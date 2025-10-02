@@ -1,109 +1,88 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { NgForm } from '@angular/forms';
+import { Store } from '@ngrx/store';
+import { Observable, Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
+
 import { Faculty } from 'src/app/interface/faculty';
-import { FacultyService } from 'src/app/service/faculty.service';
+import { AppState } from 'src/app/store/app.state';
+
+// Faculty store imports
+import * as FacultyActions from 'src/app/store/faculty/faculty.actions';
+import * as FacultySelectors from 'src/app/store/faculty/faculty.selectors';
 
 @Component({
   selector: 'app-faculty',
   templateUrl: './faculty.component.html',
   styleUrls: ['./faculty.component.css']
 })
-export class FacultyComponent implements OnInit {
+export class FacultyComponent implements OnInit, OnDestroy {
+  private destroy$ = new Subject<void>();
 
-  public listFaculty: Faculty[];
+  // Observables for reactive data
+  public listFaculty$: Observable<Faculty[]>;
+  public selectedFaculty$: Observable<Faculty | null>;
+  public loading$: Observable<boolean>;
+  public error$: Observable<string | null>;
 
-  public faculty: Faculty;
+  // Local properties
+  public faculty: Faculty | null = null;
 
-  constructor(private facultyService: FacultyService) { }
+  constructor(private store: Store<AppState>) {
+    // Initialize observables
+    this.listFaculty$ = this.store.select(FacultySelectors.selectFilteredFaculties);
+    this.selectedFaculty$ = this.store.select(FacultySelectors.selectSelectedFaculty);
+    this.loading$ = this.store.select(FacultySelectors.selectFacultyLoading);
+    this.error$ = this.store.select(FacultySelectors.selectFacultyError);
+  }
 
   ngOnInit(): void {
-    this.getAllFaculty();
-  }
+    // Dispatch action to load data
+    this.store.dispatch(FacultyActions.loadFaculties());
 
-  public getFaculty(faculty: Faculty)
-  {
-    this.faculty = faculty;
-  }
-  public getAllFaculty():void
-  {
-    this.facultyService.getAllFaculty().subscribe(
-      (response: Faculty[]) => {
-        this.listFaculty = response;
-        console.log(this.listFaculty);
-      },
-      (error: HttpErrorResponse) => {
-        alert(error.error.message);
+    // Subscribe to selected faculty changes
+    this.selectedFaculty$.pipe(takeUntil(this.destroy$)).subscribe(faculty => {
+      this.faculty = faculty;
+    });
+
+    // Subscribe to errors and show alerts
+    this.error$.pipe(takeUntil(this.destroy$)).subscribe(error => {
+      if (error) {
+        alert(error);
       }
-    );
+    });
   }
 
-  public addFaculty(addForm: NgForm): void
-  {
-    document.getElementById('add-faculty-close').click();
-    this.facultyService.addFaculty(addForm.value).subscribe(
-      (response: Faculty) => {
-        console.log(response);
-        alert('Added faculty successfully')
-        this.getAllFaculty(); //reload list faculty
-        addForm.reset();
-      },
-      (error: HttpErrorResponse) =>
-      {
-        alert(error.error.message);
-      }
-    );
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
-  public onDeleteFaculty(facultyId: number): void
-  {
-    document.getElementById('btn-no-delete').click(); //when delete susscess, click close button to close the form
-    this.facultyService.deleteFaculty(facultyId).subscribe(
-      (response: void) => {
-        console.log(response);
-        this.getAllFaculty(); //reload list faculty
-      },
-      (error: HttpErrorResponse) =>
-      {
-        alert(error.error.message);
-      }
-    )
+  public getFaculty(faculty: Faculty): void {
+    this.store.dispatch(FacultyActions.selectFaculty({ faculty }));
   }
 
-  public onUpdateFaculty(faculty: Faculty):void
-  {
-      document.getElementById('btn-edit-close').click();
-      this.facultyService.updateFaculty(faculty).subscribe(
-        (response: Faculty) => {
-          console.log(response);
-          alert('Update successfully');
-          this.getAllFaculty();
-        },
-        (error: HttpErrorResponse) =>
-        {
-          alert(error.error.message);
-        }
-      )
+  public addFaculty(addForm: NgForm): void {
+    document.getElementById('add-faculty-close')?.click();
+    this.store.dispatch(FacultyActions.addFaculty({ faculty: addForm.value }));
+    addForm.reset();
   }
 
-  public searchFaculty(input: string):void
-  {
-    console.log(input);
-    const result: Faculty[] = [];
-    console.log(result);
-    for(const faculty of this.listFaculty) //loop of js
-    {
-      if(faculty.name.toLowerCase().indexOf(input.toLowerCase()) !== -1)  //if student.name include input
-      {
-        result.push(faculty); //push student in result array
-      }
+  public onDeleteFaculty(facultyId: number): void {
+    document.getElementById('btn-no-delete')?.click();
+    this.store.dispatch(FacultyActions.deleteFaculty({ facultyId }));
+  }
 
-    }
-    this.listFaculty = result; //filter new list student when input match student.name or student.email
-    if(result.length === 0 || !input) //if result empty or input empty
-    {
-      this.getAllFaculty(); //reload list student
+  public onUpdateFaculty(faculty: Faculty): void {
+    document.getElementById('btn-edit-close')?.click();
+    this.store.dispatch(FacultyActions.updateFaculty({ faculty }));
+  }
+
+  public searchFaculty(input: string): void {
+    if (input && input.trim()) {
+      this.store.dispatch(FacultyActions.searchFaculties({ searchTerm: input.trim() }));
+    } else {
+      this.store.dispatch(FacultyActions.clearSearch());
     }
   }
-
 }
